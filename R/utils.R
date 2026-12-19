@@ -256,7 +256,7 @@
 #' higher one, all vertices in a layer can be relaxed together, which lets the
 #' DP routines run one vectorised step per layer instead of one per vertex.
 #' @return list(n, m, from_v, to_v, in_e, out_e, sources, sinks, layer_of,
-#'   maxlayer, by_layer), where by_layer[[l + 1]] holds the vertices of layer l
+#'   maxlayer, by_layer), where `by_layer[[l + 1]]` holds the vertices of layer l
 #' @keywords internal
 #' @noRd
 .dag_layers <- function(g) {

@@ -385,7 +385,7 @@ main_path <- function(g, type = c("global", "local", "key_route"),
 
 #' Global main path.  ties = "first": the single best path (ties broken by
 #' edge id).  ties = "all": every arc on some optimal source-to-sink path,
-#' i.e. dp_fwd[u] + w + dp_bwd[v] equal to the optimum.
+#' i.e. `dp_fwd[u] + w + dp_bwd[v]` equal to the optimum.
 #' @noRd
 .global_main_path <- function(g, w, ties = "all") {
   L  <- .dag_layers(g)
