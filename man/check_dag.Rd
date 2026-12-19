@@ -4,34 +4,49 @@
 \alias{check_dag}
 \title{Check DAG structure}
 \usage{
-check_dag(x, verbose = TRUE)
+check_dag(x, verbose = TRUE, method = c("dfs", "eades"))
 }
 \arguments{
 \item{x}{An \code{igraph} object or a data frame / matrix with edge-list
 columns (\code{from}, \code{to}).}
 
 \item{verbose}{Logical. If \code{TRUE} (default), print a summary of the
-check result to the console.}
+check result to the console (at most ten edges are printed, the full list
+is in the result).}
+
+\item{method}{Character; how the cycle-creating edges are found:
+\code{"dfs"} (default), the DFS back-edges described above, or
+\code{"eades"}, the minimal set used by \code{\link[=remove_cycles]{remove_cycles()}}.}
 }
 \value{
 A list with elements:
 \describe{
 \item{\code{is_dag}}{Logical; \code{TRUE} if the graph is a valid DAG.}
-\item{\code{cycle_edges}}{A data frame with columns \code{from} and
-\code{to} listing the back-edges that create cycles, or \code{NULL} if
+\item{\code{cycle_edges}}{An edgelist data frame, with columns \code{from} and
+\code{to}, listing the edges that create cycles, or \code{NULL} if
 the graph is a DAG.}
 \item{\code{n_cycle_edges}}{Integer; number of cycle-creating edges.}
 }
 }
 \description{
-Validates that a directed graph is a directed acyclic graph (DAG). If cycles
-are present, the function identifies the back-edges responsible and reports
-them so the user can correct the underlying network data.
+Verifies if a directed graph is also a directed acyclic graph (DAG). If cycles
+exist in the network, the function identifies back-edges - edges that point back to ancestor nodes under a DFS (depth-first
+search) - responsible for the cycles, and reports
+them, so the user can correct or verify the underlying network data in detail.
 
-Cycles in citation or patent networks typically indicate data-entry errors,
-self-citations, or mutual-citation pairs. Because silently dropping edges
-would distort the network topology, it is necessary to review and correct the source
+Cycles in citation or patent networks typically indicate data errors,
+self-citations, or mutual-citation pairs. Silently dropping edges should be
+avoided, as it distorts the network topology. Best course of action is to review and correct the source
 data before proceeding.
+
+In large networks the DFS can flag many more edges than the ones that are
+actually wrong, because which edge closes a cycle depends on the order the
+nodes are visited. With \code{method = "eades"} the function reports
+instead the much shorter list of edges that \code{\link[=remove_cycles]{remove_cycles()}} would remove.
+Be careful, though: neither list tells you which citations are wrong in the
+data, they are only sets of edges whose removal breaks all the cycles. If
+you have the publication dates, the edges going against time (an older
+document citing a newer one) are the first ones to check.
 }
 \examples{
 library(igraph)
@@ -47,6 +62,9 @@ el_cycle <- data.frame(
 )
 result <- check_dag(el_cycle)
 result$is_dag       # FALSE
-result$cycle_edges  # the offending edge(s) — fix these in your source data
+result$cycle_edges  # the cycle edge(s) — fix these in your source data
+
+# Shorter list of edges to check, the same ones remove_cycles() would drop
+check_dag(el_cycle, method = "eades")$cycle_edges
 
 }

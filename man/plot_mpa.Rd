@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot.R
 \name{plot_mpa}
 \alias{plot_mpa}
-\title{Plot a network with the main path highlighted}
+\title{Plot a network with its main path highlighted}
 \usage{
 plot_mpa(
   graph,
@@ -19,87 +19,124 @@ plot_mpa(
   edge_width_bg = 1,
   arrow_size = 0.4,
   vertex_label_dist = 0,
+  layout_method = c("auto", "sugiyama", "layered"),
   ...
 )
 }
 \arguments{
-\item{graph}{An \code{igraph} DAG — typically the output of
+\item{graph}{An \code{igraph} DAG, usually the output of
 \code{\link[=traversal_weights]{traversal_weights()}}.}
 
-\item{path}{An \code{igraph} subgraph representing the main path — the
-output of \code{\link[=main_path]{main_path()}} or \code{\link[=mpa]{mpa()}}.}
+\item{path}{An \code{igraph} subgraph with the main path (the output of
+\code{\link[=main_path]{main_path()}} or \code{\link[=mpa]{mpa()}}).}
 
-\item{scope}{Character; one of \code{"full"} (default), \code{"component"},
-or \code{"path"}.  Controls which portion of the graph is drawn.}
+\item{scope}{Character; which part of the graph is drawn: \code{"full"}
+(default), \code{"component"} or \code{"path"}.}
 
-\item{path_col}{Colour for main-path nodes and edges.
-Defaults to \code{"#E63946"} (red).}
+\item{path_col}{Color of the main path nodes and edges. Defaults to
+\code{"#E63946"} (red).}
 
-\item{bg_col}{Colour for background (non-path) nodes and edges.
-Defaults to \code{"#AAAAAA"} (grey).}
+\item{bg_col}{Color of the other nodes and edges. Defaults to
+\code{"#AAAAAA"} (grey).}
 
-\item{path_label_col}{Colour for vertex labels on main-path nodes.
-Defaults to \code{"white"}.  Pass \code{NA} to suppress labels on path
-nodes.}
+\item{path_label_col}{Color of the labels of the main path nodes. Defaults
+to \code{"white"}. Use \code{NA} to hide them.}
 
-\item{bg_label_col}{Colour for vertex labels on background nodes.
-Defaults to \code{"#555555"}.  Only visible when
-\code{scope = "full"} or \code{"component"}.}
+\item{bg_label_col}{Color of the labels of the other nodes. Defaults to
+\code{"#555555"}. Only matters when \code{scope = "full"} or
+\code{"component"}.}
 
-\item{layout}{A numeric matrix of vertex coordinates (\eqn{V \times 2}).
-If \code{NULL} (default), \code{\link[igraph:layout_with_sugiyama]{igraph::layout_with_sugiyama()}} is used.
-When \code{scope = "component"} or \code{"path"}, the layout is
-automatically subsetted to the plotted vertices.}
+\item{layout}{A numeric matrix (\eqn{V \times 2}) with the vertex
+coordinates of the full \code{graph}. If \code{NULL} (default), the
+layout is computed according to \code{layout_method}. With
+\code{scope = "component"} or \code{"path"}, only the rows of the
+vertices that are drawn are used.}
 
-\item{vertex_size}{Size of all vertices.  Defaults to \code{20}.}
+\item{vertex_size}{Size of the vertices. Defaults to \code{20}.}
 
-\item{vertex_label_cex}{Font size multiplier for vertex labels.
-Defaults to \code{0.7}.  Set to \code{0} to hide all labels.}
+\item{vertex_label_cex}{Size of the vertex labels. Defaults to \code{0.7}.
+Use \code{0} to hide all labels.}
 
-\item{edge_width_path}{Line width for main-path edges.  Defaults to \code{3}.}
+\item{edge_width_path}{Width of the main path edges. Defaults to \code{3}.}
 
-\item{edge_width_bg}{Line width for background edges.  Defaults to \code{1}.}
+\item{edge_width_bg}{Width of the other edges. Defaults to \code{1}.}
 
-\item{arrow_size}{Arrow size passed to \code{\link[igraph:plot.igraph]{igraph::plot.igraph()}}.
+\item{arrow_size}{Size of the arrows, passed to \code{\link[igraph:plot.igraph]{igraph::plot.igraph()}}.
 Defaults to \code{0.4}.}
 
-\item{vertex_label_dist}{Distance between vertex centre and label, passed to
-\code{\link[igraph:plot.igraph]{igraph::plot.igraph()}} as \code{vertex.label.dist}.  Defaults to
-\code{0} (label centred inside the node).  Set to a positive value (e.g.
-\code{1.5}) to push labels outside the node circles, which is often more
-readable in dense graphs.}
+\item{vertex_label_dist}{Distance between the center of a vertex and its
+label, passed to \code{\link[igraph:plot.igraph]{igraph::plot.igraph()}} as \code{vertex.label.dist}.
+Defaults to \code{0} (label in the middle of the node). A positive value
+(\code{1.5}, for instance) moves the labels out of the nodes, which is
+usually easier to read in dense graphs.}
 
-\item{...}{Additional arguments forwarded to \code{\link[igraph:plot.igraph]{igraph::plot.igraph()}}.
-Common uses: \code{main} for a plot title, \code{vertex.label} to supply
-custom label strings (e.g. short names instead of node IDs).}
+\item{layout_method}{Character; how the layout is computed when
+\code{layout = NULL}: \code{"auto"} (default; Sugiyama when the graph is
+small enough, see \strong{Large networks}), \code{"sugiyama"} (always
+Sugiyama on the full graph, which can crash R on large graphs) or \code{"layered"} (the fast layered layout, only for
+the vertices that are drawn).}
+
+\item{...}{Other arguments passed to \code{\link[igraph:plot.igraph]{igraph::plot.igraph()}}, for instance
+\code{main} for a title or \code{vertex.label} for your own labels (short
+names instead of the node ids, for example).}
 }
 \value{
-Invisibly returns a list with:
+Invisibly, a list with:
 \describe{
-\item{\code{layout}}{The full-graph coordinate matrix used.}
-\item{\code{path_vertices}}{Integer indices (in \code{graph}) of
-main-path vertices.}
-\item{\code{plotted_graph}}{The \code{igraph} object that was
-actually rendered (may be a subgraph when
-\code{scope != "full"}).}
+\item{\code{layout}}{The coordinates of the full graph, or \code{NULL}
+if only the drawn subgraph was laid out (large graphs with
+\code{scope = "component"} or \code{"path"}, or
+\code{layout_method = "layered"}).}
+\item{\code{plotted_layout}}{The coordinates of the vertices that were
+drawn, in the same order as in \code{plotted_graph}.}
+\item{\code{path_vertices}}{Indices (in \code{graph}) of the main path
+vertices.}
+\item{\code{plotted_graph}}{The \code{igraph} object that was drawn (a
+subgraph when \code{scope} is not \code{"full"}).}
 }
 }
 \description{
-Plots a DAG and overlays the main path in a contrasting colour.
-The \code{scope} argument controls which nodes are drawn:
+This function plots a DAG with the main path drawn on top of it in a
+different color. The \code{scope} argument sets which nodes are drawn:
 \itemize{
-\item \code{"full"} (default) — the entire graph, with main-path nodes/edges
-highlighted and the rest shown in a muted style.
-\item \code{"component"} — only the weakly connected component(s) that contain
-at least one main-path node.  Useful for large, multi-component networks
-where most components are irrelevant.
-\item \code{"path"} — only the main-path subgraph itself (no background nodes).
+\item \code{"full"} (default): the whole graph, with the main path nodes and
+edges highlighted and the rest of the network in a lighter color.
+\item \code{"component"}: only the weakly connected component(s) that have at
+least one main path node. This is useful for large networks with many
+components, where most of them have nothing to do with the main path.
+\item \code{"path"}: only the main path, without the other nodes.
 }
 
-The layout defaults to \code{\link[igraph:layout_with_sugiyama]{igraph::layout_with_sugiyama()}}, which respects
-the topological order of the DAG and is therefore well suited to citation
-and precedence networks.
+The default layout is \code{\link[igraph:layout_with_sugiyama]{igraph::layout_with_sugiyama()}}, which follows the
+topological order of the DAG and works well for citation networks (and
+precedence networks in general).
 }
+\section{Large networks}{
+
+The Sugiyama layout adds a dummy vertex for every layer an edge skips. In
+citation networks, where new documents often cite much older ones, there
+can be many more dummies than real vertices, and with tens of thousands of
+nodes the layout runs out of memory and crashes R. For this reason, with
+the default \code{layout_method = "auto"}, \code{plot_mpa()} first
+estimates this cost and then decides how to compute the layout:
+\itemize{
+\item If the whole graph fits the limit (50,000 vertices counting the dummies,
+about two seconds), it uses Sugiyama.
+\item If not, only the part that is drawn is laid out: the main path for
+\code{scope = "path"} and its component(s) for
+\code{scope = "component"}. Sugiyama is used if this part fits the
+limit, and otherwise we use a fast layered layout (\eqn{O(V + E)}, with
+the vertices placed by topological depth and the weak components side by
+side), with a message.
+}
+
+The limit can be changed with \code{options(mpaR.sugiyama_max = )}. To plot
+a very large network as a whole, another option is to give a
+force-directed layout, such as \code{\link[igraph:layout_with_drl]{igraph::layout_with_drl()}}, in
+\code{layout}. We don't recommend \code{\link[igraph:layout_with_kk]{igraph::layout_with_kk()}} for this,
+because it needs a \eqn{V \times V} distance matrix.
+}
+
 \examples{
 library(igraph)
 
@@ -110,32 +147,30 @@ el <- data.frame(
 g  <- traversal_weights(el)
 mp <- main_path(g, type = "global", weight = "SPC")
 
-# Full graph: background nodes grey, path highlighted in red
+# Whole network, with the main path in red
 plot_mpa(g, mp)
 
-# Only the weakly connected component(s) containing the path
+# Only the component(s) with the main path
 plot_mpa(g, mp, scope = "component")
 
-# Path nodes only — clearest view for large networks
+# Only the main path, usually the clearest option for large networks
 plot_mpa(g, mp, scope = "path")
 
-# Custom colours with visible labels
+# Other colors, smaller nodes and a title
 plot_mpa(g, mp, scope = "path",
-         path_col       = "#1D3557",
-         path_label_col = "white",
-         vertex_size    = 18,
-         vertex_label_cex = 0.6)
+         path_col         = "#1D3557",
+         vertex_size      = 18,
+         vertex_label_cex = 0.6,
+         main             = "Global main path (SPC)")
 
-# Supply a title and custom label strings via ...
+# Using your own labels
 plot_mpa(g, mp, scope = "path",
-         main         = "Global MPA — SPC",
-         vertex.label = paste0("N", igraph::V(mp)$name))
+         vertex.label = paste0("Doc ", V(mp)$name))
 
-# Dense or large networks: shrink nodes and push labels outside the circles
-# so they remain readable. Pass the layout explicitly to avoid recomputing it.
-lay <- igraph::layout_with_sugiyama(g)$layout
+# Dense networks: small nodes with the labels outside them. We compute the
+# layout once and give it to the function, so it is not computed again
+lay <- layout_with_sugiyama(g)$layout
 plot_mpa(g, mp,
-         scope             = "full",
          layout            = lay,
          vertex_size       = 5,
          vertex_label_cex  = 0.8,
@@ -143,11 +178,13 @@ plot_mpa(g, mp,
          path_label_col    = "red",
          arrow_size        = 0.5)
 
-# Broadened path: threshold = 0.8 pulls in near-optimal routes
-mp_broad <- main_path(g, type = "global", weight = "SPC", threshold = 0.8)
-plot_mpa(g, mp_broad, scope = "path",
-         path_col       = "#457B9D",
-         path_label_col = "white",
-         main           = "Broadened MPA (threshold = 0.8)")
+# The fast layered layout, which "auto" uses for very large networks
+plot_mpa(g, mp, layout_method = "layered")
+
+# A wider main path: key-route main path with 3 key routes
+mp_kr <- main_path(g, type = "key_route", weight = "SPC", k = 3)
+plot_mpa(g, mp_kr, scope = "path",
+         path_col = "#457B9D",
+         main     = "Key-route main path, k = 3")
 
 }

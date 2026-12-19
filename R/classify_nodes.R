@@ -1,22 +1,22 @@
 #' Classify vertices by their role in the citation network
 #'
 #' @description
-#' Labels every vertex in a directed graph as one of four roles based on its
-#' in-degree and out-degree. There are two main nomenclatures:
+#' Labels every vertex in a directed graph based on its
+#' in-degree and out-degree links, a task that is usually done manually. There are two main nomenclatures in the literature:
 #'
-#' \strong{Citation-network convention} (default, \code{convention = "citation"}):
+#' \strong{Path analysis convention} (default, \code{convention = "citation"}):
 #' \describe{
-#'   \item{\code{"source"}}{Pioneer / precursor patents: receive citations but
-#'     cite no one (\eqn{k^{in} > 0,\; k^{out} = 0}).}
-#'   \item{\code{"terminal"}}{Cutting-edge / most-recent patents: cite others
-#'     but have not yet been cited (\eqn{k^{in} = 0,\; k^{out} > 0}).}
-#'   \item{\code{"user"}}{Intermediate patents: both cite and are cited
+#'   \item{\code{"source"}}{Pioneer / precursor patents: patents that receive citations but
+#'     cite no patent in your network object (\eqn{k^{in} > 0,\; k^{out} = 0}).}
+#'   \item{\code{"terminal"}}{Cutting-edge / most-recent patents: patents that cite other patents,
+#'     but have not yet been cited by other patents (\eqn{k^{in} = 0,\; k^{out} > 0}).}
+#'   \item{\code{"user"}}{Intermediate patents: cite and are cited, making a path
 #'     (\eqn{k^{in} > 0,\; k^{out} > 0}).}
 #'   \item{\code{"isolated"}}{No citations in either direction
 #'     (\eqn{k^{in} = 0,\; k^{out} = 0}).}
 #' }
 #'
-#' \strong{Graph-theory convention} (\code{convention = "graph"}):
+#' \strong{Graph-theory convention (more general)} (\code{convention = "graph"}):
 #' \describe{
 #'   \item{\code{"source"}}{In-degree zero (\eqn{k^{in} = 0}).}
 #'   \item{\code{"sink"}}{Out-degree zero (\eqn{k^{out} = 0}).}
@@ -25,15 +25,15 @@
 #' }
 #'
 #' @note
-#' The two conventions assign \emph{opposite} meanings to "source":
+#' Be careful, the two conventions may assign \emph{opposite} meanings to "source":
 #' \itemize{
-#'   \item In a patent citation network, edge direction is
-#'     \eqn{A \to B} meaning "A cites B". The oldest, foundational patent B
-#'     accumulates in-citations but cites nothing, since it is the \emph{source} of
-#'     the knowledge flow, or the preceding node (timewise) , hence called \code{"source"} in the citation
-#'     convention even though it is a \emph{sink} in graph-theory terms.
+#'   \item In patent citation networks, edge direction is
+#'     \eqn{A \to B} meaning "A cites B". Naturally, the oldest patent B
+#'     is the one being cited, so the direction is opposite, since it cannot cite any patent (it is the \emph{source} of
+#'     the knowledge flow) and is the preceding node timewise. It is where the graph "begins", but where citations "end".
+#'   It is called \code{"source"} in the citation networks and \emph{sink} in graph-theory terms.
 #'   \item Use \code{convention = "graph"} if you are working with a DAG where
-#'     edge direction represents precedence or causality rather than citation.
+#'     edge direction represents precedence or causality. For citation networks, the standard nomenclature is the opposite. Be careful.
 #' }
 #'
 #' @param x An \code{igraph} directed graph or a data frame / matrix edge list.
@@ -53,8 +53,9 @@
 #' The development of DNA theory. *Social Networks*, **11**(1), 39–63.
 #' \doi{10.1016/0378-8733(89)90017-8}
 #'
-#' Liu, J. S., Lu, L. Y. Y., Lu, W. M., & Lin, B. J. Y. (2012). A survey of
+#' Liu, J. S., Lu, L. Y. Y., Lu, W. M., & Lin, B. J. Y. (2013). A survey of
 #' DEA applications. *Omega*, **41**(5), 893–902.
+#' \doi{10.1016/j.omega.2012.11.004}
 #'
 #' @examples
 #' library(igraph)

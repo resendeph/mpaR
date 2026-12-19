@@ -2,48 +2,56 @@
 % Please edit documentation in R/mainpath.R
 \name{key_route_sweep}
 \alias{key_route_sweep}
-\title{Sweep the key-route main path over multiple k values in one pass}
+\title{Key-route main paths for several values of k}
 \usage{
 key_route_sweep(
   g,
   weight = NULL,
   k_values = c(1, 10, 20, 30, 40, 50),
   threshold = 1,
-  return_graphs = FALSE
+  return_graphs = FALSE,
+  ties = c("all", "first")
 )
 }
 \arguments{
-\item{g}{An \code{igraph} DAG carrying a traversal weight (see
+\item{g}{An \code{igraph} DAG with a computed traversal weight (see
 \code{\link[=traversal_weights]{traversal_weights()}}).}
 
-\item{weight}{Character; which weight attribute to use.  Defaults to the
-first of \code{SPC}, \code{SPLC}, \code{SPNP} present on \code{g}.}
+\item{weight}{Character; which traversal weight to use. Defaults to the
+first of \code{SPC}, \code{SPLC}, \code{SPNP} found on \code{g}.}
 
-\item{k_values}{Integer vector of \code{k} values to evaluate.}
+\item{k_values}{Integer vector with the values of \code{k} to compute.}
 
-\item{threshold}{Numeric in \code{(0, 1]}; broadens the seed set exactly as
-in \code{\link[=main_path]{main_path()}}.}
+\item{threshold}{Not used for key-route paths. If it is different from
+\code{1} it is ignored, with a warning (see \code{\link[=main_path]{main_path()}}).}
 
 \item{return_graphs}{Logical; if \code{TRUE}, the key-route subgraph for each
-\code{k} is attached as \code{attr(result, "graphs")} (a list aligned to
-the rows of the returned data frame).}
+\code{k} is also returned, as \code{attr(result, "graphs")} (a list, in
+the same order as the rows of the data frame).}
+
+\item{ties}{Character; \code{"all"} (default) or \code{"first"}, same as in
+\code{\link[=main_path]{main_path()}}.}
 }
 \value{
-A data frame with columns \code{k}, \code{n_nodes}, \code{n_arcs}.
-For each \code{k}, these match \code{main_path(type = "key_route", k = k)}.
+A data frame with columns \code{k}, \code{n_nodes} and
+\code{n_arcs}. For each \code{k}, the numbers are the same as
+\code{main_path(type = "key_route", k = k)} with the same \code{ties}.
 }
 \description{
-Computes the key-route main path for several values of \code{k} while sharing
-a single forward/backward dynamic-programming pass.  The DP does not depend on
-\code{k}, so this is dramatically faster than calling \code{\link[=main_path]{main_path()}} in a loop
-when exploring how the path grows with \code{k} — the standard way to choose
-\code{k} is to look for a plateau in the number of nodes and arcs as \code{k}
-increases.
+This function computes the key-route main path (global search, the default
+of \code{\link[=main_path]{main_path()}}) for several values of \code{k} at once. The forward and
+backward passes that find the best paths don't depend on \code{k}, so we
+compute them only once, which is much faster than calling \code{\link[=main_path]{main_path()}} in
+a loop. This is useful for choosing \code{k}:
+usually we increase \code{k} and look for the point where the number of
+nodes and arcs stops growing (a plateau).
 }
 \examples{
 library(igraph)
 el <- data.frame(from = c(1,1,2,3,2,4), to = c(2,3,4,4,5,5))
 g  <- traversal_weights(el, method = "SPC")
+
+# Size of the key-route main path for k = 1, 2 and 3
 key_route_sweep(g, weight = "SPC", k_values = c(1, 2, 3))
 
 }

@@ -55,11 +55,27 @@ test_that("key_route_sweep return_graphs aligns with the table and main_path", {
   }
 })
 
-test_that("key_route_sweep threshold broadens the path", {
+test_that("key_route_sweep ignores threshold with a warning", {
   g  <- make_dag()
-  s1 <- key_route_sweep(g, weight = "SPC", k_values = 3, threshold = 1.0)
-  s2 <- key_route_sweep(g, weight = "SPC", k_values = 3, threshold = 0.7)
-  expect_gte(s2$n_arcs, s1$n_arcs)
+  s1 <- key_route_sweep(g, weight = "SPC", k_values = 3)
+  expect_warning(s2 <- key_route_sweep(g, weight = "SPC", k_values = 3,
+                                       threshold = 0.7),
+                 "only applies to the local")
+  expect_identical(s1, s2)
+})
+
+test_that("key_route_sweep matches main_path for both tie rules", {
+  g  <- make_dag()
+  ks <- 1:8
+  for (ti in c("all", "first")) {
+    sw <- key_route_sweep(g, weight = "SPC", k_values = ks, ties = ti,
+                          return_graphs = TRUE)
+    for (i in seq_along(ks)) {
+      mp <- main_path(g, type = "key_route", weight = "SPC", k = ks[i],
+                      ties = ti)
+      expect_setequal(sig(attr(sw, "graphs")[[i]]), sig(mp))
+    }
+  }
 })
 
 test_that("key_route_sweep validates its input", {

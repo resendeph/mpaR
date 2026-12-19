@@ -2,43 +2,34 @@
 #'
 #' @description
 #' Real-world citation networks (e.g. cross-sector patent networks) often
-#' consist of many weakly connected components rather than a single giant
-#' component. \code{component_paths()} decomposes the network into its weakly
-#' connected components, runs [traversal_weights()] and [main_path()] on each
-#' one independently, and returns the combined result.
+#' consist of many weakly connected components, or even disconnected components, not a single giant
+#' component. \code{component_paths()} breaks down the network into its weakly
+#' connected components, then runs [traversal_weights()] and [main_path()] on each
+#' one individually, and then returns the compiled results.
 #'
 #' Components smaller than \code{min_size} vertices are silently dropped,
-#' keeping only technologically significant sub-networks, similarly to the
-#' key-route selection strategy of Liu et al. (2019).
+#' keeping only technologically significant sub-networks.
 #'
 #' @param x An \code{igraph} DAG or a data frame / matrix edge list.
-#' @param type Main-path extraction strategy passed to [main_path()]:
+#' @param type Main-path extraction computation method used in [main_path()]:
 #'   \code{"global"} (default), \code{"local"}, or \code{"key_route"}.
-#' @param weight Traversal weight: \code{"SPC"} (default), \code{"SPLC"}, or
+#' @param weight Traversal weight count method: \code{"SPC"} (default), \code{"SPLC"}, or
 #'   \code{"SPNP"}.
 #' @param k Number of key-route seed edges per component. Only used when
 #'   \code{type = "key_route"}. Defaults to \code{1L}.
 #' @param min_size Integer. Components with fewer than \code{min_size} vertices
 #'   are excluded. Defaults to \code{3L}.
 #'
-#' @return A named list of \code{igraph} subgraphs, one per retained component,
+#' @return Returns a list of \code{igraph} subgraphs,
 #'   named \code{"component_1"}, \code{"component_2"}, etc. (ordered by
-#'   decreasing component size). Each subgraph contains only the main-path
-#'   vertices and edges for that component, with the traversal weight as an
-#'   edge attribute.
+#'   decreasing component size, for convenience). Each subgraph contains the main-path
+#'   (vertices and edges) for each component, with the computed traversal weight for
+#'   its edge.
 #'
-#'   The full decomposition summary is attached as attribute
-#'   \code{"component_summary"}: a data frame with columns
+#'   The full decomposition summary
+#'   \code{"component_summary"}: data frame with
 #'   \code{component}, \code{n_vertices}, \code{n_edges}, and
 #'   \code{retained}.
-#'
-#' @references
-#' Liu, J. S., Chen, H. H., Ho, M. H. C., & Li, Y. C. (2012). Citations
-#' networks as a research tool. *Journal of the American Society for
-#' Information Science and Technology*, **63**(9).
-#'
-#' Liu, P., Guo, Q., Yet, F., & Chen, X. (2019). Few-shot learning with
-#' key-route main paths. *Scientometrics*, **121**(3), 1437–1451.
 #'
 #' @examples
 #' library(igraph)

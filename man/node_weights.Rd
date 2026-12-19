@@ -2,46 +2,52 @@
 % Please edit documentation in R/node_edge_weights.R
 \name{node_weights}
 \alias{node_weights}
-\title{Tabulate node-level traversal weights}
+\title{Table of node traversal weights}
 \usage{
-node_weights(x, method = "all")
+node_weights(x, method = "all", normalize = FALSE)
 }
 \arguments{
-\item{x}{An \code{igraph} directed acyclic graph \strong{or} a data frame /
-matrix whose first two columns are the edge endpoints (\code{from},
-\code{to}).}
+\item{x}{An \code{igraph} DAG, or a data frame or matrix where the first
+two columns are the edge list (\code{from}, \code{to}).}
 
-\item{method}{Character vector; one or more of \code{"SPC"}, \code{"SPLC"},
-\code{"SPNP"}, or \code{"all"} (default). Case-insensitive.}
+\item{method}{Character vector with one or more of \code{"SPC"},
+\code{"SPLC"} and \code{"SPNP"}, or \code{"all"} (default) for the three
+of them. Upper and lower case both work.}
+
+\item{normalize}{Logical; if \code{TRUE}, the weights are divided by the
+total number of paths, as in \code{\link[=traversal_weights]{traversal_weights()}}.}
 }
 \value{
-A data frame with columns \code{name} and one column per
-requested weight (\code{SPC}, \code{SPLC}, \code{SPNP}).
+A data frame with a \code{name} column and one column for each
+weight computed (\code{SPC}, \code{SPLC}, \code{SPNP}).
 }
 \description{
-Computes the node-level analogue of the SPC, SPLC, and SPNP traversal
-weights: the number of source-to-sink paths passing \strong{through} each
-vertex, rather than across a single edge. Using the same forward/backward
-path counts described in \code{\link[=traversal_weights]{traversal_weights()}} — \eqn{f(v)}, \eqn{f_a(v)},
-\eqn{b(v)}, \eqn{b_a(v)} — the node-level weights are:
+This function computes the node version of the SPC, SPLC and SPNP
+traversal weights, that is, the number of search paths that go
+\strong{through} each node instead of through an edge. We use the same forward
+and backward path counts described in \code{\link[=traversal_weights]{traversal_weights()}} (\eqn{f(v)},
+\eqn{f_a(v)}, \eqn{b(v)} and \eqn{b_a(v)}), and the node weights are:
 \deqn{SPC(v)  = f(v)   \cdot b(v)}
 \deqn{SPLC(v) = f_a(v) \cdot b(v)}
 \deqn{SPNP(v) = f_a(v) \cdot b_a(v)}
 
-This is the direct generalization of the edge formula
-\eqn{SPC(i \to j) = f(i) \cdot b(j)} to a single vertex (setting
-\eqn{i = j = v}), and counts every source-to-sink path that visits
-\eqn{v}, regardless of which edge it uses to arrive or leave.
+This is basically the edge formula \eqn{SPC(i \to j) = f(i) \cdot b(j)}
+applied to a single node (with \eqn{i = j = v}), so it counts every
+source-to-sink path that goes through \eqn{v}, no matter which edges it
+uses to arrive or to leave. Apart from Pajek's normalization, these are the
+same node weights Pajek saves in the vector it creates along with the
+weighted network. They are useful, for instance, to rank the documents by
+importance or to set the size of the nodes in a plot.
 }
 \examples{
-library(igraph)
-
 el <- data.frame(
   from = c(1, 2, 2, 3, 4),
   to   = c(2, 3, 4, 5, 5)
 )
 node_weights(el)
-node_weights(el, method = "SPNP")
+
+# Nodes 1, 2 and 5 are on both source-to-sink paths, so their SPC is 2
+node_weights(el, method = "SPC")
 
 }
 \references{
@@ -50,6 +56,6 @@ The development of DNA theory. \emph{Social Networks}, \strong{11}(1), 39–63.
 \doi{10.1016/0378-8733(89)90017-8}
 }
 \seealso{
-\code{\link[=edge_weights]{edge_weights()}} for the edge-level table,
-\code{\link[=traversal_weights]{traversal_weights()}} for the underlying edge-level computation.
+\code{\link[=edge_weights]{edge_weights()}} for the same weights computed for the edges and
+\code{\link[=traversal_weights]{traversal_weights()}} for how they are computed.
 }

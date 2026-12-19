@@ -2,7 +2,7 @@
 % Please edit documentation in R/build_citation_network.R
 \name{build_citation_network}
 \alias{build_citation_network}
-\title{Build a citation network from fetched bibliographic data}
+\title{Build a citation network from bibliographic data}
 \usage{
 build_citation_network(data, closed = TRUE)
 }
@@ -11,45 +11,46 @@ build_citation_network(data, closed = TRUE)
 least the columns \code{id} and \code{referenced_works}.}
 
 \item{closed}{Logical. If \code{TRUE} (default), only citation links between
-papers present in \code{data} are included, producing a self-contained
+papers present in \code{data} are included, producing a consistent
 network. If \code{FALSE}, all referenced works become nodes even if they
-do not appear in \code{data}.}
+do not appear in the \code{data}.}
 }
 \value{
-A directed \code{igraph} object. Vertex attributes include
-\code{name} (the paper ID), \code{title}, \code{doi}, \code{year},
-\code{first_author}, \code{journal}, and \code{cited_by_count} where
+A directed network \code{igraph} object. Vertex attributes include
+\code{name} (the paper ID), its \code{title}, \code{doi}, \code{year},
+the \code{first_author}, the \code{journal}, and \code{cited_by_count} when
 available.
 }
 \description{
-Converts a data frame of scholarly works (as returned by \code{\link[=fetch_openalex]{fetch_openalex()}}
-or similar functions) into a directed \code{igraph} object representing the
+This function converts a data frame of papers (returned by \code{\link[=fetch_openalex]{fetch_openalex()}}
+or similar functions) into an \code{igraph} object for a
 citation network.
 
-An edge A \eqn{\to} B means "paper A cites paper B". Under mpaR's
-citation-network convention (see \code{\link[=classify_nodes]{classify_nodes()}}):
+An edge A \eqn{\to} B means "paper A cites paper B". Under
+citation network convention (see \code{\link[=classify_nodes]{classify_nodes()}}),
 \itemize{
-\item Old foundational papers accumulate in-edges and become
+\item Old foundational papers accumulate in-edges and are called
 \code{"source"} nodes.
-\item Recent papers not yet cited by others become \code{"terminal"} nodes.
+\item Recent papers not cited yet by other papers are called \code{"terminal"} nodes. These nodes are called source nodes in graph-theory terms.
 }
 
-After building the network, pass it to \code{\link[=check_dag]{check_dag()}} to verify acyclicity,
-then to \code{\link[=traversal_weights]{traversal_weights()}} and \code{\link[=mpa]{mpa()}} to run Main Path Analysis.
+After building the network, use \code{\link[=check_dag]{check_dag()}} to verify its acyclicity,
+then run \code{\link[=traversal_weights]{traversal_weights()}} and \code{\link[=mpa]{mpa()}} for the Main Path Analysis.
 }
 \examples{
 \dontrun{
 papers <- fetch_openalex("main path analysis", n = 200)
 g_raw  <- build_citation_network(papers)
 
-# Check for cycles and remove if needed
+# Check for cycles and remove if needed. The presence of cycles usually
+# indicate a problem with the data, for this kind of network.
 check_dag(g_raw)
-g_dag <- igraph::delete_edges(g_raw, mpaR:::.find_back_edges(g_raw))
+g_dag <- remove_cycles(g_raw)
 
 # Run MPA
 g      <- traversal_weights(g_dag)
 result <- mpa(g)
-plot_mpa(g, result$global, scope = "full")
+plot_mpa(g, result, scope = "full")
 }
 
 }

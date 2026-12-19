@@ -20,18 +20,18 @@ fetch_openalex(
 \item{query}{Character string. The search term (keyword, phrase, etc.).
 Ignored when \code{orcid} or \code{doi} is supplied.}
 
-\item{field}{Character; which part of the record to search. One of:
+\item{field}{Character; which element of the work to search on. One of:
 \describe{
 \item{\code{"title_abstract"}}{Title and abstract (default).}
 \item{\code{"title"}}{Title only.}
 }}
 
-\item{n}{Integer. Maximum number of works to retrieve. Defaults to
-\code{200}. Large values may result in slow API calls.}
+\item{n}{Integer. Maximum number of objects to retrieve with the call. Defaults to
+\code{200}. Large values may result in slow calls, be careful.}
 
 \item{orcid}{Character. ORCID identifier (e.g.
-\code{"0000-0002-1234-5678"}). If supplied, retrieves all works by that
-author regardless of \code{query}.}
+\code{"0000-0002-9238-3023"}, my own ORCID!). If supplied, retrieves all works by that
+author.}
 
 \item{doi}{Character vector. One or more DOIs to retrieve directly.}
 
@@ -39,17 +39,17 @@ author regardless of \code{query}.}
 \code{query} if both are supplied).}
 
 \item{from_year}{Integer. Restrict results to works published from this
-year onwards.}
+year on.}
 
 \item{to_year}{Integer. Restrict results to works published up to and
-including this year.}
+including the year.}
 
 \item{verbose}{Logical. If \code{TRUE} (default), print progress messages.}
 }
 \value{
 A data frame with columns:
 \describe{
-\item{\code{id}}{OpenAlex work ID (short form, e.g. \code{"W2741809807"}).}
+\item{\code{id}}{OpenAlex work ID (short form, e.g. \code{"W0123456789"}).}
 \item{\code{title}}{Paper title.}
 \item{\code{doi}}{DOI.}
 \item{\code{year}}{Publication year (integer).}
@@ -63,13 +63,13 @@ construct edges.}
 }
 }
 \description{
-Queries the OpenAlex API for scholarly works matching a search term, ORCID,
-journal, or DOI. Returns a standardised data frame that can be passed
-directly to \code{\link[=build_citation_network]{build_citation_network()}}.
+Queries the OpenAlex API for works matching a search term, ORCID,
+journal, or DOI, similarly to what is done in VosViewer.
+Returns a standardised data frame that can be used directly in \code{\link[=build_citation_network]{build_citation_network()}}.
 
-OpenAlex is a free, open database of scholarly works requiring no API key.
-It covers approximately 250 million works and includes full reference lists,
-making it suitable for constructing citation networks for Main Path Analysis.
+OpenAlex is a free, open database of scholarly works, covering over 250 million works.
+It includes full reference lists, making it useful for
+building citation networks for Main Path Analysis.
 }
 \examples{
 \dontrun{
@@ -91,7 +91,7 @@ papers <- fetch_openalex("main path analysis", n = 300)
 g      <- build_citation_network(papers)
 g      <- traversal_weights(g)
 result <- mpa(g)
-plot_mpa(g, result$global)
+plot_mpa(g, result)
 }
 
 }

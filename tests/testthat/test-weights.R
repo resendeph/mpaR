@@ -126,3 +126,72 @@ test_that("data frame input produces same result as igraph input", {
                sort(igraph::E(g_from_igraph)$SPC),
                tolerance = 1e-9)
 })
+
+
+# ── normalize and very large path counts ─────────────────────────────────────
+
+test_that("normalize = TRUE divides by Pajek's totals", {
+  el <- data.frame(from = c(1, 2, 2, 3, 4), to = c(2, 3, 4, 5, 5))
+  raw <- traversal_weights(el)
+  nrm <- traversal_weights(el, normalize = TRUE)
+  # 2 source-to-sink paths; sum b(v) + 1 = 8; sum fa(v) + 1 = 17
+  expect_equal(igraph::E(nrm)$SPC,  igraph::E(raw)$SPC  / 2)
+  expect_equal(igraph::E(nrm)$SPLC, igraph::E(raw)$SPLC / 8)
+  expect_equal(igraph::E(nrm)$SPNP, igraph::E(raw)$SPNP / 17)
+  expect_true(igraph::graph_attr(nrm, "mpaR_normalized"))
+  expect_null(igraph::graph_attr(raw, "mpaR_normalized"))
+
+  # isolated vertices are left out of the totals
+  g_iso <- igraph::add_vertices(igraph::graph_from_data_frame(el), 3,
+                                name = c("x", "y", "z"))
+  expect_equal(igraph::E(traversal_weights(g_iso, normalize = TRUE))$SPLC,
+               igraph::E(nrm)$SPLC)
+
+  expect_equal(edge_weights(el, normalize = TRUE)$SPNP, igraph::E(nrm)$SPNP)
+  expect_equal(node_weights(el, "SPC", normalize = TRUE)$SPC,
+               node_weights(el, "SPC")$SPC / 2)
+  expect_error(traversal_weights(el, normalize = NA), "TRUE or FALSE")
+})
+
+ladder <- function(layers, width = 4) {
+  # every vertex of a layer cites every vertex of the next: width^layers paths
+  ids <- matrix(seq_len(layers * width), nrow = width)
+  el  <- do.call(rbind, lapply(seq_len(layers - 1L), function(l)
+    expand.grid(from = ids[, l], to = ids[, l + 1L])))
+  # a slightly heavier spine so the main paths are unique
+  el <- rbind(el, data.frame(from = ids[1, -layers], to = ids[2, -1]))
+  el[!duplicated(el), ]
+}
+
+test_that("path counts above 1e308 give normalized weights with a warning", {
+  el <- ladder(520)
+  expect_warning(g <- traversal_weights(el), "too large")
+  for (m in c("SPC", "SPLC", "SPNP")) {
+    x <- igraph::edge_attr(g, m)
+    expect_true(all(is.finite(x)))
+    expect_true(max(x) <= 1)
+    expect_true(max(x) > 0)
+  }
+  expect_true(igraph::graph_attr(g, "mpaR_normalized"))
+  expect_no_warning(traversal_weights(el, normalize = TRUE))
+  expect_gt(igraph::ecount(main_path(g, "global")), 0L)
+  expect_gt(igraph::ecount(main_path(g, "local")), 0L)
+  expect_true(all(is.finite(suppressWarnings(node_weights(el))$SPNP)))
+})
+
+test_that("the log-scale weights agree with the exact ones", {
+  el  <- ladder(60)                    # about 1e36 paths, no overflow
+  g   <- igraph::graph_from_data_frame(el)
+  ex  <- traversal_weights(g, normalize = TRUE)
+  lp  <- .path_counts_log(g)
+  pc  <- .path_counts(g)
+  for (v in c("f", "fa", "b", "ba")) {
+    expect_equal(exp(lp[[v]]), pc[[v]], tolerance = 1e-12)
+  }
+  # main paths do not depend on the normalization
+  raw <- traversal_weights(g)
+  for (ty in c("global", "local", "key_route")) {
+    expect_equal(igraph::as_edgelist(main_path(ex, ty, k = 3)),
+                 igraph::as_edgelist(main_path(raw, ty, k = 3)))
+  }
+})

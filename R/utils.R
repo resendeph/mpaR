@@ -1,4 +1,4 @@
-#' Convert input to an igraph DAG, attaching a standardised vertex name attribute.
+#' Converts input igraph object or edgelist dataframe to an igraph DAG, attaching a standardised vertex name attribute.
 #'
 #' Accepts either an \pkg{igraph} graph object or a data frame with at least two
 #' columns (first two columns = \code{from}, \code{to}).  Additional columns are
@@ -94,7 +94,7 @@
   f  <- numeric(n); fa <- numeric(n)
   f[L$sources] <- 1.0; fa[L$sources] <- 1.0
   for (lay in seq_len(L$maxlayer)) {
-    vs <- which(L$layer_of == lay)
+    vs <- L$by_layer[[lay + 1L]]
     es <- unlist(L$in_e[vs], use.names = FALSE)
     if (length(es) == 0L) next
     tv  <- to_v[es]; fv <- from_v[es]
@@ -108,7 +108,7 @@
   b  <- numeric(n); ba <- numeric(n)
   b[L$sinks] <- 1.0; ba[L$sinks] <- 1.0
   if (L$maxlayer >= 1L) for (lay in (L$maxlayer - 1L):0L) {
-    vs <- which(L$layer_of == lay)
+    vs <- L$by_layer[[lay + 1L]]
     es <- unlist(L$out_e[vs], use.names = FALSE)
     if (length(es) == 0L) next
     fv  <- from_v[es]; tv <- to_v[es]
@@ -122,6 +122,131 @@
 }
 
 
+#' Same as .path_counts(), on a natural-log scale, for networks where the
+#' number of paths does not fit in a double (above ~1e308).  Every vertex of a
+#' DAG is reached from a source and reaches a sink, so all logs are finite.
+#' @keywords internal
+#' @noRd
+.path_counts_log <- function(g) {
+  L      <- .dag_layers(g)
+  n      <- L$n
+  from_v <- L$from_v
+  to_v   <- L$to_v
+
+  lf <- numeric(n); lfa <- numeric(n)          # log(1) = 0 at the sources
+  for (lay in seq_len(L$maxlayer)) {
+    es <- unlist(L$in_e[L$by_layer[[lay + 1L]]], use.names = FALSE)
+    if (length(es) == 0L) next
+    a <- .group_lse(lf[from_v[es]],  to_v[es])
+    lf[a$idx]  <- a$val
+    a <- .group_lse(lfa[from_v[es]], to_v[es])
+    lfa[a$idx] <- a$val + log1p(exp(-a$val))   # log(1 + sum)
+  }
+
+  lb <- numeric(n); lba <- numeric(n)          # log(1) = 0 at the sinks
+  if (L$maxlayer >= 1L) for (lay in (L$maxlayer - 1L):0L) {
+    es <- unlist(L$out_e[L$by_layer[[lay + 1L]]], use.names = FALSE)
+    if (length(es) == 0L) next
+    a <- .group_lse(lb[to_v[es]],  from_v[es])
+    lb[a$idx]  <- a$val
+    a <- .group_lse(lba[to_v[es]], from_v[es])
+    lba[a$idx] <- a$val + log1p(exp(-a$val))
+  }
+
+  list(f = lf, fa = lfa, b = lb, ba = lba)
+}
+
+
+#' log(sum(exp(x))) within each group of `grp`.  Returns the groups (`idx`)
+#' and their values (`val`).
+#' @keywords internal
+#' @noRd
+.group_lse <- function(x, grp) {
+  o     <- order(grp, -x)
+  grp   <- grp[o]; x <- x[o]
+  first <- !duplicated(grp)
+  mx    <- x[first]
+  gid   <- cumsum(first)
+  s     <- rowsum(exp(x - mx[gid]), gid, reorder = FALSE)[, 1L]
+  list(idx = grp[first], val = mx + log(s))
+}
+
+
+#' log(sum(exp(x))) of a vector.
+#' @keywords internal
+#' @noRd
+.lse <- function(x) {
+  if (length(x) == 0L) return(-Inf)
+  mx <- max(x)
+  mx + log(sum(exp(x - mx)))
+}
+
+
+#' SPC / SPLC / SPNP values for the arcs (level = "edge") or the vertices
+#' (level = "node") of a DAG.
+#'
+#' Raw path counts by default.  With normalize = TRUE they are divided by the
+#' totals Pajek uses, leaving isolated vertices out: SPC by the number of
+#' source-to-sink paths, SPLC by sum_v b(v) + 1 and SPNP by sum_v fa(v) + 1.
+#' When the raw counts overflow a double, the values are
+#' computed on a log scale and returned normalised, with a warning.
+#' @return list of numeric vectors named by `method`, with attribute
+#'   "normalized" (logical).
+#' @keywords internal
+#' @noRd
+.traversal_values <- function(g, method, normalize = FALSE, level = "edge") {
+  n    <- igraph::vcount(g)
+  el   <- igraph::as_edgelist(g, names = FALSE)
+  from <- as.integer(el[, 1L]); to <- as.integer(el[, 2L])
+  if (level == "edge") { i <- from; j <- to } else { i <- j <- seq_len(n) }
+
+  combine <- function(pc, op) {
+    out <- list(SPC  = op(pc$f[i],  pc$b[j]),
+                SPLC = op(pc$fa[i], pc$b[j]),
+                SPNP = op(pc$fa[i], pc$ba[j]))
+    out[method]
+  }
+
+  pc  <- .path_counts(g)
+  out <- combine(pc, `*`)
+  overflow <- !all(is.finite(unlist(out, use.names = FALSE)))
+  if (!normalize && !overflow) {
+    attr(out, "normalized") <- FALSE
+    return(out)
+  }
+
+  outdeg <- tabulate(from, n)
+  live   <- (outdeg + tabulate(to, n)) > 0L     # isolated vertices left out
+  sinks  <- live & outdeg == 0L
+
+  if (!overflow) {
+    tot <- c(SPC  = sum(pc$f[sinks]),
+             SPLC = sum(pc$b[live])  + 1,
+             SPNP = sum(pc$fa[live]) + 1)
+    tot[tot == 0] <- 1                           # graph without arcs
+    for (m in method) out[[m]] <- out[[m]] / tot[[m]]
+  } else {
+    lp   <- .path_counts_log(g)
+    ltot <- c(SPC  = .lse(lp$f[sinks]),
+              SPLC = .lse(c(lp$b[live],  0)),
+              SPNP = .lse(c(lp$fa[live], 0)))
+    lo   <- combine(lp, `+`)
+    for (m in method) out[[m]] <- exp(lo[[m]] - ltot[[m]])
+    if (!normalize) {
+      rlang::warn(paste0(
+        "The numbers of paths in this network are too large to be stored ",
+        "(above 1e308), so the weights were computed on a log scale and ",
+        "normalized, that is, divided by the total number of paths, as Pajek ",
+        "does. The main paths are the same. Use normalize = TRUE to get ",
+        "normalized weights without this warning."
+      ))
+    }
+  }
+  attr(out, "normalized") <- TRUE
+  out
+}
+
+
 #' Build the shared DAG structure used by all MPA routines.
 #'
 #' Constructs edge-id adjacency lists with base-R \code{split()} (one pass, no
@@ -131,7 +256,7 @@
 #' higher one, all vertices in a layer can be relaxed together, which lets the
 #' DP routines run one vectorised step per layer instead of one per vertex.
 #' @return list(n, m, from_v, to_v, in_e, out_e, sources, sinks, layer_of,
-#'   maxlayer)
+#'   maxlayer, by_layer), where by_layer[[l + 1]] holds the vertices of layer l
 #' @keywords internal
 #' @noRd
 .dag_layers <- function(g) {
@@ -165,8 +290,11 @@
     q <- nxt
   }
 
+  by_layer <- split(seq_len(n), factor(layer_of, levels = 0:cur))
+
   list(n = n, m = m, from_v = from_v, to_v = to_v, in_e = in_e, out_e = out_e,
-       sources = sources, sinks = sinks, layer_of = layer_of, maxlayer = cur)
+       sources = sources, sinks = sinks, layer_of = layer_of, maxlayer = cur,
+       by_layer = by_layer)
 }
 
 
@@ -183,7 +311,7 @@
 
   dp_fwd <- rep(-Inf, n); pe_fwd <- integer(n); dp_fwd[L$sources] <- 0
   for (lay in seq_len(L$maxlayer)) {
-    vs <- which(L$layer_of == lay)
+    vs <- L$by_layer[[lay + 1L]]
     es <- unlist(L$in_e[vs], use.names = FALSE)
     if (length(es) == 0L) next
     val <- dp_fwd[from_v[es]] + w[es]; tv <- to_v[es]
@@ -194,7 +322,7 @@
 
   dp_bwd <- rep(-Inf, n); pe_bwd <- integer(n); dp_bwd[L$sinks] <- 0
   if (L$maxlayer >= 1L) for (lay in (L$maxlayer - 1L):0L) {
-    vs <- which(L$layer_of == lay)
+    vs <- L$by_layer[[lay + 1L]]
     es <- unlist(L$out_e[vs], use.names = FALSE)
     if (length(es) == 0L) next
     val <- dp_bwd[to_v[es]] + w[es]; fv <- from_v[es]

@@ -10,130 +10,176 @@ main_path(
   weight = NULL,
   k = 1L,
   threshold = 1,
-  k_range = NULL
+  k_range = NULL,
+  ties = c("all", "first"),
+  start = c("max", "all_sources", "all_sinks"),
+  direction = c("forward", "backward"),
+  search = c("global", "local")
 )
 }
 \arguments{
-\item{g}{An \code{igraph} DAG with at least one of the edge attributes
-\code{SPC}, \code{SPLC}, or \code{SPNP} (produced by
+\item{g}{An \code{igraph} DAG object with edge attributes
+\code{SPC}, \code{SPLC}, or \code{SPNP} (produced using
 \code{\link[=traversal_weights]{traversal_weights()}}).}
 
 \item{type}{Character; one of \code{"global"} (default), \code{"local"}, or
 \code{"key_route"}.}
 
-\item{weight}{Character; which traversal-weight edge attribute to use.
+\item{weight}{Character; which traversal-weight computed edge attribute to use.
 Defaults to the first of \code{SPC}, \code{SPLC}, \code{SPNP} found on
 \code{g}.}
 
-\item{k}{Integer; number of key-route seed edges.  Only used when
+\item{k}{Integer; number of key-route seed edges to use.  Only used for
 \code{type = "key_route"}.  Defaults to \code{1L}.}
 
 \item{threshold}{Numeric in \code{(0, 1]}.  \code{1.0} (default) gives the
-classic algorithm.  Values below \code{1.0} broaden the path by including
-near-optimal edges — see the \strong{Broadening} section above.}
+paths computed with the classic algorithms.  Values below \code{1.0} broaden the path, including
+sub-optimal edges in the selection. Only used in the local searches
+(\code{type = "local"}, or \code{"key_route"} with
+\code{search = "local"}).}
 
 \item{k_range}{Optional integer vector \code{c(start, end)}; only used when
-\code{type = "key_route"}.  Seeds from the key routes ranked \code{start}
-to \code{end} by weight, instead of the top \code{k}.  This mirrors Pajek's
-ability to compute a slice of key routes (e.g. \code{c(5, 25)}), which is
-useful for isolating the contribution of mid-tier routes or excluding the
-dominant trunk.  Note that a slice which omits the top routes is a
-decomposition tool, not the canonical cumulative main path.  When supplied,
-\code{k_range} takes precedence over \code{k}.}
+\code{type = "key_route"}.  Key routes ranked \code{start}
+to \code{end} by their weights, instead of the top \code{k}.  This mirrors Pajek's
+approach of computing a `slice' of key routes (e.g. \code{c(5, 25)}), which can be
+useful for isolating the contribution of mid-tier routes, excluding
+dominant branches and including marginal branches.}
+
+\item{ties}{Character; what to do with ties: \code{"all"} (default) keeps
+all the tied edges and paths, and \code{"first"} keeps only one of them
+(see \strong{Ties} above).}
+
+\item{start}{Character; where the local search starts. With \code{"max"}
+(default) it starts from the highest-weight edge leaving a source (or,
+going backward, entering a sink), as in Pajek. With \code{"all_sources"}
+the forward search starts from every source node, and with
+\code{"all_sinks"} the backward search starts from every sink (both
+usually return a much bigger subgraph, be careful). Only used for
+\code{type = "local"}.}
+
+\item{direction}{Character; direction of the local search,
+\code{"forward"} (default) or \code{"backward"} (see \strong{Backward and local
+key-route searches} above). Only used for \code{type = "local"}.}
+
+\item{search}{Character; how the key routes are extended, \code{"global"}
+(default), with the best paths to a source and to a sink, or
+\code{"local"}, with the local rule. Only used for
+\code{type = "key_route"}.}
 }
 \value{
-An \code{igraph} subgraph containing only the vertices and edges
-that belong to the main path(s).  The subgraph retains the vertex
-\code{name} attribute and the original traversal-weight edge attribute.
+An \code{igraph} subgraph containing the vertices and edges
+in the main path(s).  Retains vertex
+\code{name} attribute and the traversal-weights.
 }
 \description{
-Given a DAG that already carries edge-traversal weights (see
-\code{\link[=traversal_weights]{traversal_weights()}}), extracts the main path(s) using one of three
-strategies:
+Given a DAG with computed edge-traversal weights as edge attribute (see
+\code{\link[=traversal_weights]{traversal_weights()}}), extracts its main path(s) using one of three
+methods:
 \itemize{
-\item \strong{\code{"global"}} – the single source-to-sink path whose cumulative edge
-weight is highest (longest-path dynamic programming on the DAG).
-\item \strong{\code{"local"}} – a greedy forward search from \emph{every} source: at each node
-follow the highest-weight outgoing edge until a sink is reached.  Returns
-the union of all such paths.
-\item \strong{\code{"key_route"}} – selects the top-\eqn{k} highest-weight edges (the
-\emph{key routes}), then, for each key-route edge, finds the best incoming path
-from a source and the best outgoing path to a sink; the union of all these
-extended paths forms the key-route main path.
+\item \strong{\code{"global"}} – source-to-sink path with the highest cumulative edge
+weight for the whole graph.
+\item \strong{\code{"local"}} – a forward search starting from the highest-weight edge leaving a source: from each node,
+follow the highest-weight outgoing edge until a sink is reached.
+\item \strong{\code{"key_route"}} – selects the \eqn{k} highest weight edge routes
+(\emph{key routes}), then, for each of its edges, finds the best incoming path to it
+starting from a source node, and the best outgoing path going to a sink node from it; the union of all such
+paths forms the \emph{key-route} main path.
 }
-\subsection{Broadening the path with \code{threshold}}{
+\subsection{Backward and local key-route searches}{
 
-The classic algorithms above produce a single, narrow path.  The
-\code{threshold} argument relaxes this to include near-optimal edges,
-producing a wider subgraph that captures alternative routes through the
-network.  Set \code{threshold} to a value in \code{(0, 1)}:
+Pajek has two more local searches, which we also include here:
 \itemize{
-\item \strong{\code{"global"}} – runs both a forward and a backward dynamic-programming
-pass.  An edge \eqn{(u \to v, w)} is included if the best source-to-sink
-path \emph{through} that edge has total weight
-\eqn{\ge threshold \times dp^*}, where \eqn{dp^*} is the optimal total
-weight.  At \code{threshold = 0.8}, all edges on paths within 80 \\% of
-optimal are included.
+\item With \code{type = "local"} and \code{direction = "backward"}, the local
+search runs from the sinks to the sources: it starts from the
+highest-weight edge going into a sink and, from each node, follows the
+highest-weight incoming edge until a source is reached (the backward local
+main path of Liu and Lu, 2012). This is Pajek's Local Search > Backward.
+\item With \code{type = "key_route"} and \code{search = "local"}, the key routes
+are the same as above, but they are extended with the local rule instead
+of the best global paths: from the end of each key route we follow the
+highest-weight outgoing edge until a sink, and from its start the
+highest-weight incoming edge until a source. This is Pajek's Local
+Search > Key-Route.
+}
+}
+
+\subsection{Ties}{
+
+When two edges (or two paths) have exactly the same weight, the default
+\code{ties = "all"} keeps all of them, which is also what Pajek does, so
+the main path can branch. If you want a single path, use
+\code{ties = "first"}, which keeps only the first one.
+}
+
+\subsection{Managing the path with a \code{threshold}}{
+
+The classic main path algorithms produce one single path.  By inserting a
+\code{threshold} argument, we relax the selection to then include near-optimal edges,
+which produces a wider subgraph and captures alternative paths.
+Set \code{threshold} to a value in \code{(0, 1)}:
+\itemize{
 \item \strong{\code{"local"}} – at each node, follows every outgoing edge whose weight is
 \eqn{\ge threshold \times \max(\text{outgoing weights})}, instead of only
-the single best.  Branches are explored via BFS until all reachable sinks
-are reached.
-\item \strong{\code{"key_route"}} – expands the seed set to all edges with weight
-\eqn{\ge threshold \times w_k}, where \eqn{w_k} is the \eqn{k}-th
-highest weight.  Useful when you want to pick \eqn{k} seeds but also
-catch edges of similar importance.
+the single highest-weight edge. The branches are explored via BFS until all reachable sinks
+are counted.
 }
+
+The \code{threshold} is only used in the local searches (forward, backward
+and local key-route), at each step of the search, and it works like the
+tolerance in Pajek's local searches: \code{threshold = 0.95} gives the same
+main path as a tolerance of 0.05 in Pajek. For the global searches
+(\code{"global"} and \code{"key_route"} with \code{search = "global"}) it
+is ignored, with a warning, so to get a wider path in these cases use a
+larger \code{k} instead.
 }
 }
 \examples{
 library(igraph)
 
-# Small diamond-shaped network (two competing routes from 1 to 5)
+# Small network with three routes from node 1 to node 5
 el <- data.frame(
   from = c(1, 1, 2, 3, 2, 4),
   to   = c(2, 3, 4, 4, 5, 5)
 )
 g_w <- traversal_weights(el, method = "SPC")
 
-# --- Classic algorithms (threshold = 1.0, default) -----------------------
-
-# Global: single best source-to-sink path
+# Global main path, the path with the highest total SPC
 mp_global <- main_path(g_w, type = "global", weight = "SPC")
-igraph::as_edgelist(mp_global)
-igraph::vcount(mp_global)   # narrow — just the optimal chain
+as_edgelist(mp_global)
 
-# Local: greedy from every source, union of all resulting paths
+# Local main path, starting from the highest SPC edge leaving a source
 mp_local <- main_path(g_w, type = "local", weight = "SPC")
-igraph::vcount(mp_local)
+as_edgelist(mp_local)
 
-# Key-route: extend from the single highest-weight edge
-mp_kr <- main_path(g_w, type = "key_route", weight = "SPC", k = 1L)
+# Key-route main paths with 1 and with 3 key routes
+mp_kr1 <- main_path(g_w, type = "key_route", weight = "SPC", k = 1)
+mp_kr3 <- main_path(g_w, type = "key_route", weight = "SPC", k = 3)
+c(k1 = vcount(mp_kr1), k3 = vcount(mp_kr3))
 
-# Key-route with k = 3: seed from the top 3 edges
-mp_kr3 <- main_path(g_w, type = "key_route", weight = "SPC", k = 3L)
-igraph::vcount(mp_kr3)
+# Two routes with exactly the same weight: by default both are kept
+diamond <- traversal_weights(data.frame(from = c(1, 1, 2, 3),
+                                        to   = c(2, 3, 4, 4)))
+ecount(main_path(diamond, type = "global"))                  # both routes
+ecount(main_path(diamond, type = "global", ties = "first"))  # one route
 
-# --- Broadened paths (threshold < 1.0) -----------------------------------
+# Local search with a 10\% tolerance (same as tolerance 0.1 in Pajek)
+mp_tol <- main_path(g_w, type = "local", weight = "SPC", threshold = 0.9)
+as_edgelist(mp_tol)
 
-# Global, broadened: include all edges on paths >= 80\% of optimal weight
-mp_broad <- main_path(g_w, type = "global", weight = "SPC", threshold = 0.8)
-igraph::vcount(mp_broad)   # more nodes than mp_global
+# Local search starting from every source
+mp_all <- main_path(g_w, type = "local", weight = "SPC",
+                    start = "all_sources")
+ecount(mp_all)
 
-# Local, broadened: at each node follow edges within 90\% of the local max
-mp_local_broad <- main_path(g_w, type = "local", weight = "SPC",
-                            threshold = 0.9)
+# Backward local search, from the sinks to the sources
+mp_back <- main_path(g_w, type = "local", weight = "SPC",
+                     direction = "backward")
+as_edgelist(mp_back)
 
-# Key-route, broadened: cast a wider seed net around k = 1
-mp_kr_broad <- main_path(g_w, type = "key_route", weight = "SPC",
-                         k = 1L, threshold = 0.7)
-
-# Compare path sizes as threshold decreases
-sizes <- sapply(c(1.0, 0.9, 0.8, 0.7, 0.5), function(t) {
-  igraph::vcount(main_path(g_w, type = "global", weight = "SPC",
-                           threshold = t))
-})
-names(sizes) <- c("1.0", "0.9", "0.8", "0.7", "0.5")
-print(sizes)
+# Key-route main path extended with the local rule
+mp_krl <- main_path(g_w, type = "key_route", weight = "SPC", k = 2,
+                    search = "local")
+as_edgelist(mp_krl)
 
 }
 \references{
@@ -141,11 +187,19 @@ Hummon, N. P., & Doreian, P. (1989). Connectivity in a citation network:
 The development of DNA theory. \emph{Social Networks}, \strong{11}(1), 39–63.
 \doi{10.1016/0378-8733(89)90017-8}
 
-Garfield, E., Pudovkin, A. I., & Istomin, V. S. (2003). Why do we need
-algorithmic historiography? \emph{Journal of the American Society for Information
-Science and Technology}, \strong{54}(5), 400–412.
+Batagelj, V. (2003). Efficient algorithms for citation network analysis.
+arXiv preprint cs/0309023. \url{https://arxiv.org/abs/cs/0309023}
+
+Liu, J. S., & Lu, L. Y. Y. (2012). An integrated approach for main path
+analysis: Development of the Hirsch index as an example. \emph{Journal of the
+American Society for Information Science and Technology}, \strong{63}(3),
+528–542. \doi{10.1002/asi.21692}
+
+Liu, J. S., Lu, L. Y. Y., & Ho, M. H.-C. (2019). A few notes on main path
+analysis. \emph{Scientometrics}, \strong{119}(1), 379–391.
+\doi{10.1007/s11192-019-03034-x}
 }
 \seealso{
 \code{\link[=mpa]{mpa()}} for a one-call wrapper, \code{\link[=traversal_weights]{traversal_weights()}} to compute
-edge weights, \code{\link[=plot_mpa]{plot_mpa()}} to visualise the result.
+edge weights, \code{\link[=plot_mpa]{plot_mpa()}} to visualise the main paths.
 }

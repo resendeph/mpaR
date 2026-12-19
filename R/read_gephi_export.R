@@ -1,37 +1,49 @@
 #' Read a Gephi export file (GEXF or GraphML)
 #'
 #' @description
-#' Reads a graph exported from Gephi in GEXF (`.gexf`) or GraphML
-#' (`.graphml` / `.xml`) format and returns an \code{igraph} object.
+#' This function reads a network exported from Gephi in GEXF (`.gexf`) or
+#' GraphML (`.graphml` or `.xml`) format and returns it as an \code{igraph}
+#' object. GEXF files are read directly from their XML structure (with the
+#' \pkg{xml2} package) and GraphML files with \code{igraph::read_graph()}.
 #'
-#' GEXF files are parsed directly via their XML structure using the
-#' \pkg{xml2} package.  GraphML files are read with
-#' \code{igraph::read_graph()}.
+#' Gephi's own project files (`.gephi`) are binary files that can't be read
+#' reliably outside Gephi, so first export the network in Gephi
+#' (**File > Export > Graph File**, choosing `.gexf` or `.graphml`) and then
+#' use this function.
 #'
-#' Gephi's native project format (`.gephi`) uses a proprietary binary
-#' serialisation that cannot be parsed reliably outside of Gephi.  Use
-#' **File → Export → Graph File** in Gephi and choose `.gexf` or `.graphml`
-#' before calling this function.
+#' @param file Path to the `.gexf` or `.graphml` file exported from Gephi.
+#' @param directed Logical or \code{NULL}. If \code{NULL} (default), we use
+#'   the direction declared in the file. Use \code{TRUE} or \code{FALSE} to
+#'   override it.
 #'
-#' @param file Path to a `.gexf` or `.graphml` file exported from Gephi.
-#' @param directed Logical or \code{NULL}.  If \code{NULL} (default), the
-#'   directionality declared in the file is respected.  Set to \code{TRUE} or
-#'   \code{FALSE} to override.
+#' @return An \code{igraph} object. For GEXF files, the vertex attributes
+#'   include \code{name} (the node id), \code{label} (if there is one),
+#'   \code{x}, \code{y}, \code{size} and all the \code{<attvalue>} columns in
+#'   the file. The edge attributes include \code{weight} and any other edge
+#'   attribute in the file. The values are converted according to their GEXF
+#'   type: \code{boolean} to logical, \code{integer} to integer, \code{long},
+#'   \code{float} and \code{double} to numeric, and the other types are kept
+#'   as character.
 #'
-#' @return An \code{igraph} object.  For GEXF files, vertex attributes include
-#'   \code{name} (node id), \code{label} (if present), \code{x}, \code{y},
-#'   \code{size}, and any \code{<attvalue>} columns defined in the file.
-#'   Edge attributes include \code{weight} and any additional attributes.
+#' @seealso [export_mpa_gexf()] and [export_mpa_graphml()] to write files
+#'   that can be opened in Gephi.
 #'
 #' @examples
-#' \dontrun{
-#' # After exporting from Gephi: File > Export > Graph File > .gexf
-#' g <- read_gephi_export("my_project.gexf")
-#' igraph::vcount(g)
-#' igraph::ecount(g)
-#' igraph::vertex_attr_names(g)
+#' # Export a small network with export_mpa_gexf() and read it back
+#' el <- data.frame(from = c(1, 1, 2, 3, 3, 4, 5, 6),
+#'                  to   = c(2, 3, 4, 4, 5, 6, 6, 7))
+#' g  <- traversal_weights(el)
+#' mp <- main_path(g, type = "global")
+#' f  <- tempfile(fileext = ".gexf")
+#' export_mpa_gexf(g, mp, f)
 #'
-#' # GraphML export
+#' g2 <- read_gephi_export(f)
+#' igraph::vertex_attr_names(g2)
+#' igraph::V(g2)$on_main_path
+#'
+#' \dontrun{
+#' # A file exported from Gephi (File > Export > Graph File)
+#' g <- read_gephi_export("my_project.gexf")
 #' g <- read_gephi_export("my_project.graphml")
 #' }
 #'
@@ -131,19 +143,21 @@ read_gephi_export <- function(file, directed = NULL) {
   node_labels <- xml2::xml_attr(node_nodes, "label")
   node_labels[is.na(node_labels)] <- node_ids[is.na(node_labels)]
 
-  # viz attributes
+  # viz attributes.  These are prefixed (<viz:size>, <viz:position>) in files
+  # written by Gephi and keep their namespace after xml_ns_strip(), so match
+  # on the local name.
   sizes <- vapply(node_nodes, function(n) {
-    v <- xml2::xml_attr(xml2::xml_find_first(n, ".//size"), "value")
+    v <- xml2::xml_attr(xml2::xml_find_first(n, ".//*[local-name()='size']"), "value")
     if (is.na(v)) NA_real_ else as.numeric(v)
   }, numeric(1))
 
   pos_x <- vapply(node_nodes, function(n) {
-    v <- xml2::xml_attr(xml2::xml_find_first(n, ".//position"), "x")
+    v <- xml2::xml_attr(xml2::xml_find_first(n, ".//*[local-name()='position']"), "x")
     if (is.na(v)) NA_real_ else as.numeric(v)
   }, numeric(1))
 
   pos_y <- vapply(node_nodes, function(n) {
-    v <- xml2::xml_attr(xml2::xml_find_first(n, ".//position"), "y")
+    v <- xml2::xml_attr(xml2::xml_find_first(n, ".//*[local-name()='position']"), "y")
     if (is.na(v)) NA_real_ else as.numeric(v)
   }, numeric(1))
 
@@ -163,7 +177,7 @@ read_gephi_export <- function(file, directed = NULL) {
         av <- xml2::xml_find_first(n, paste0(".//attvalue[@for='", attr_id, "']"))
         if (is.na(av)) NA_character_ else xml2::xml_attr(av, "value")
       }, character(1))
-      vertices_df[[attr_id]] <- vals
+      vertices_df[[attr_id]] <- .coerce_gexf(vals, node_attr_decls[[attr_id]])
     }
   }
 
@@ -189,7 +203,7 @@ read_gephi_export <- function(file, directed = NULL) {
           av <- xml2::xml_find_first(e, paste0(".//attvalue[@for='", attr_id, "']"))
           if (is.na(av)) NA_character_ else xml2::xml_attr(av, "value")
         }, character(1))
-        edges_df[[attr_id]] <- vals
+        edges_df[[attr_id]] <- .coerce_gexf(vals, edge_attr_decls[[attr_id]])
       }
     }
 
@@ -206,6 +220,22 @@ read_gephi_export <- function(file, directed = NULL) {
     d        = edges_df,
     directed = is_directed,
     vertices = vertices_df
+  )
+}
+
+
+# ── Internal: convert <attvalue> strings to their declared GEXF type ─────────
+
+#' @noRd
+.coerce_gexf <- function(vals, type) {
+  type <- tolower(if (is.null(type) || is.na(type)) "string" else type)
+  switch(type,
+    boolean = as.logical(vals),
+    integer = suppressWarnings(as.integer(vals)),
+    long    = ,
+    float   = ,
+    double  = suppressWarnings(as.numeric(vals)),
+    vals
   )
 }
 

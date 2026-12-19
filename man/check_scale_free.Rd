@@ -7,21 +7,21 @@
 check_scale_free(x, mode = c("all", "in", "out"), xmin = NULL, plot = TRUE)
 }
 \arguments{
-\item{x}{An \code{igraph} graph or a data frame / matrix edge list.}
+\item{x}{An \code{igraph} graph or a data frame or matrix edge list.}
 
 \item{mode}{Degree type to test: \code{"all"} (default, total degree),
 \code{"in"}, or \code{"out"}. For citation networks \code{"in"} (number
-of citations received) is usually of most interest.}
+of citations received) is usually of most interest, as it correlates with the document's importance.}
 
 \item{xmin}{Numeric. Minimum degree value from which the power law is
 fitted. If \code{NULL} (default), the optimal \eqn{x_{\min}} is
 estimated automatically.}
 
 \item{plot}{Logical. If \code{TRUE} (default), draw a log-log plot of the
-degree CCDF with the fitted power-law line.}
+degree CCDF with the fitted power-law line overlaid.}
 }
 \value{
-A list (invisibly) with elements:
+A list with elements:
 \describe{
 \item{\code{alpha}}{Estimated power-law exponent \eqn{\gamma}.}
 \item{\code{xmin}}{The \eqn{x_{\min}} used for fitting.}
@@ -34,15 +34,15 @@ and \eqn{2 \leq \gamma \leq 5}.}
 }
 }
 \description{
-Fits a discrete power-law distribution to the degree sequence of the graph object
-and reports whether the data are consistent with scale-free behaviour.
-Scale-free networks are characterised by a degree distribution that follows
-\eqn{P(k) \propto k^{-\gamma}}, where \eqn{\gamma} typically lies between
-2 and 3 for empirical citation networks (this is used as a criterion for power-law, but the interpretation can be flexible).
+This function fits a power-law distribution to the degree distribution (sequence) of the graph object
+and reports whether the data are matches scale-free criteria.
+Scale-free networks are generally characterised by a degree distribution that follows
+\eqn{P(k) \propto k^{-\gamma}}, where \eqn{\gamma} typically falls between
+2 and 3 for empirical citation networks (this is used as a criterion for power-law, but interpretation is flexible).
 
-The function uses \code{\link[igraph:fit_power_law]{igraph::fit_power_law()}} (a maximum-likelihood estimator)
+The function uses \code{\link[igraph:fit_power_law]{igraph::fit_power_law()}} (MLE)
 and optionally produces a log-log plot of the complementary cumulative
-degree distribution (CCDF) with the fitted power-law overlaid.
+degree distribution (CCDF) with the fitted power-law plotted along with it.
 }
 \examples{
 library(igraph)

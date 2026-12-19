@@ -2,36 +2,41 @@
 % Please edit documentation in R/node_edge_weights.R
 \name{edge_weights}
 \alias{edge_weights}
-\title{Tabulate edge-level traversal weights}
+\title{Table of edge traversal weights}
 \usage{
-edge_weights(x, method = "all")
+edge_weights(x, method = "all", normalize = FALSE)
 }
 \arguments{
-\item{x}{An \code{igraph} directed acyclic graph \strong{or} a data frame /
-matrix whose first two columns are the edge endpoints (\code{from},
-\code{to}).}
+\item{x}{An \code{igraph} DAG, or a data frame or matrix where the first
+two columns are the edge list (\code{from}, \code{to}).}
 
-\item{method}{Character vector; one or more of \code{"SPC"}, \code{"SPLC"},
-\code{"SPNP"}, or \code{"all"} (default). Case-insensitive.}
+\item{method}{Character vector with one or more of \code{"SPC"},
+\code{"SPLC"} and \code{"SPNP"}, or \code{"all"} (default) for the three
+of them. Upper and lower case both work.}
+
+\item{normalize}{Logical; if \code{TRUE}, the weights are divided by the
+total number of paths, as in \code{\link[=traversal_weights]{traversal_weights()}}.}
 }
 \value{
-A data frame with columns \code{from}, \code{to}, and one column
-per requested weight (\code{SPC}, \code{SPLC}, \code{SPNP}).
+A data frame with the columns \code{from} and \code{to}, and one
+column for each weight computed (\code{SPC}, \code{SPLC}, \code{SPNP}).
 }
 \description{
-Computes the SPC, SPLC, and/or SPNP traversal weights for every edge in a
-directed acyclic graph (via \code{\link[=traversal_weights]{traversal_weights()}}) and returns them as a
-tidy data frame.
+This function computes the SPC, SPLC and/or SPNP traversal weights for
+every edge of a DAG (with \code{\link[=traversal_weights]{traversal_weights()}}) and returns them as a data
+frame instead of a graph, which is more practical for sorting, merging
+with other data or exporting (to a csv file, for instance).
 }
 \examples{
-library(igraph)
-
 el <- data.frame(
   from = c(1, 2, 2, 3, 4),
   to   = c(2, 3, 4, 5, 5)
 )
 edge_weights(el)
-edge_weights(el, method = "SPC")
+
+# Only SPC, sorted from the most to the least traversed edge
+w <- edge_weights(el, method = "SPC")
+w[order(w$SPC, decreasing = TRUE), ]
 
 }
 \references{
@@ -40,6 +45,6 @@ The development of DNA theory. \emph{Social Networks}, \strong{11}(1), 39–63.
 \doi{10.1016/0378-8733(89)90017-8}
 }
 \seealso{
-\code{\link[=traversal_weights]{traversal_weights()}} to attach weights as edge attributes on the
-graph itself, \code{\link[=node_weights]{node_weights()}} for the node-level analogue.
+\code{\link[=traversal_weights]{traversal_weights()}} to add the weights to the graph itself and
+\code{\link[=node_weights]{node_weights()}} for the same weights computed for the nodes.
 }

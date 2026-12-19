@@ -1,31 +1,31 @@
-#' Build a citation network from fetched bibliographic data
+#' Build a citation network from bibliographic data
 #'
 #' @description
-#' Converts a data frame of scholarly works (as returned by [fetch_openalex()]
-#' or similar functions) into a directed \code{igraph} object representing the
+#' This function converts a data frame of papers (returned by [fetch_openalex()]
+#' or similar functions) into an \code{igraph} object for a
 #' citation network.
 #'
-#' An edge A \eqn{\to} B means "paper A cites paper B". Under mpaR's
-#' citation-network convention (see [classify_nodes()]):
+#' An edge A \eqn{\to} B means "paper A cites paper B". Under
+#' citation network convention (see [classify_nodes()]),
 #' \itemize{
-#'   \item Old foundational papers accumulate in-edges and become
+#'   \item Old foundational papers accumulate in-edges and are called
 #'     \code{"source"} nodes.
-#'   \item Recent papers not yet cited by others become \code{"terminal"} nodes.
+#'   \item Recent papers not cited yet by other papers are called \code{"terminal"} nodes. These nodes are called source nodes in graph-theory terms.
 #' }
 #'
-#' After building the network, pass it to [check_dag()] to verify acyclicity,
-#' then to [traversal_weights()] and [mpa()] to run Main Path Analysis.
+#' After building the network, use [check_dag()] to verify its acyclicity,
+#' then run [traversal_weights()] and [mpa()] for the Main Path Analysis.
 #'
 #' @param data A data frame as returned by [fetch_openalex()], containing at
 #'   least the columns \code{id} and \code{referenced_works}.
 #' @param closed Logical. If \code{TRUE} (default), only citation links between
-#'   papers present in \code{data} are included, producing a self-contained
+#'   papers present in \code{data} are included, producing a consistent
 #'   network. If \code{FALSE}, all referenced works become nodes even if they
-#'   do not appear in \code{data}.
+#'   do not appear in the \code{data}.
 #'
-#' @return A directed \code{igraph} object. Vertex attributes include
-#'   \code{name} (the paper ID), \code{title}, \code{doi}, \code{year},
-#'   \code{first_author}, \code{journal}, and \code{cited_by_count} where
+#' @return A directed network \code{igraph} object. Vertex attributes include
+#'   \code{name} (the paper ID), its \code{title}, \code{doi}, \code{year},
+#'   the \code{first_author}, the \code{journal}, and \code{cited_by_count} when
 #'   available.
 #'
 #' @seealso [fetch_openalex()], [check_dag()], [traversal_weights()], [mpa()]
@@ -35,14 +35,15 @@
 #' papers <- fetch_openalex("main path analysis", n = 200)
 #' g_raw  <- build_citation_network(papers)
 #'
-#' # Check for cycles and remove if needed
+#' # Check for cycles and remove if needed. The presence of cycles usually
+#' # indicate a problem with the data, for this kind of network.
 #' check_dag(g_raw)
-#' g_dag <- igraph::delete_edges(g_raw, mpaR:::.find_back_edges(g_raw))
+#' g_dag <- remove_cycles(g_raw)
 #'
 #' # Run MPA
 #' g      <- traversal_weights(g_dag)
 #' result <- mpa(g)
-#' plot_mpa(g, result$global, scope = "full")
+#' plot_mpa(g, result, scope = "full")
 #' }
 #'
 #' @export
@@ -61,7 +62,7 @@ build_citation_network <- function(data, closed = TRUE) {
   }
 
   if (!is.list(data$referenced_works)) {
-    rlang::abort("`referenced_works` must be a list column (each element a character vector).")
+    rlang::abort("`referenced_works` must be a list column (each element is a character vector).")
   }
 
   all_ids <- data$id

@@ -4,50 +4,71 @@
 \alias{read_pajek}
 \title{Read a Pajek network file (.net)}
 \usage{
-read_pajek(file, directed = TRUE, weight_attr = "weight")
+read_pajek(file, directed = TRUE, weight_attr = "weight", relation = NULL)
 }
 \arguments{
-\item{file}{Path to a \code{.net} file.}
+\item{file}{Path to the \code{.net} file.}
 
-\item{directed}{Logical.  If \code{TRUE} (default), the returned graph is
-directed.  \code{*Arcs} become directed edges; \code{*Edges} are
-duplicated in both directions.  Set to \code{FALSE} to force an
-undirected graph.}
+\item{directed}{Logical. If \code{TRUE} (default), the graph is directed:
+\code{*Arcs} are read as directed edges and \code{*Edges} are added in
+both directions. Use \code{FALSE} for an undirected graph.}
 
-\item{weight_attr}{Character.  Name of the edge attribute used to store
-edge weights (default \code{"weight"}).  Set to \code{NULL} to drop
-weights.}
+\item{weight_attr}{Character; name of the edge attribute where the weights
+are saved (default \code{"weight"}). Use \code{NULL} to drop the weights.}
+
+\item{relation}{Which relations to read, by number (\code{1}, \code{2})
+or by label (\code{"SPC"}). \code{NULL} (default) reads all of them.}
 }
 \value{
 An \code{igraph} graph with:
 \describe{
-\item{Vertex attributes}{\code{name} (label from file, or integer id if
-absent); \code{x}, \code{y}, \code{z} (coordinates, \code{NA} when not
-provided).}
-\item{Edge attribute}{\code{weight} (numeric; \code{1} when absent from
-the file).}
+\item{Vertex attributes}{\code{name} (the label in the file, or the
+vertex id if there is no label) and \code{x}, \code{y}, \code{z} (the
+coordinates, \code{NA} if the file doesn't have them).}
+\item{Edge attributes}{\code{weight} (numeric; \code{1} if the file has
+no weights) and, when more than one relation is read, \code{relation}
+(the label of the relation, or its number if it has no label).}
 }
 }
 \description{
-Parses a Pajek \code{.net} file and returns a directed or undirected
-\code{igraph} object.  The following Pajek sections are supported:
+This function reads a Pajek \code{.net} file and returns it as an \code{igraph}
+object (directed or undirected). It reads the following Pajek sections:
 \itemize{
-\item \verb{*Vertices} — vertex ids, optional labels, and optional x/y/z
-coordinates stored as vertex attributes.
-\item \verb{*Arcs} — directed edges with optional weights.
-\item \verb{*Edges} — undirected edges with optional weights (converted to a
-directed graph by adding both orientations when \code{directed = TRUE}).
-\item \verb{*Arcslist} / \verb{*Edgeslist} — adjacency-list variants of the above.
+\item \verb{*Vertices}: the vertex ids, plus the labels and x/y/z coordinates when
+the file has them, which are saved as vertex attributes.
+\item \verb{*Arcs}: directed edges, with or without weights.
+\item \verb{*Edges}: undirected edges, with or without weights. If
+\code{directed = TRUE}, each one is added in both directions.
+\item \verb{*Arcslist} and \verb{*Edgeslist}: the adjacency list versions of the two
+sections above.
 }
 
-Lines beginning with \verb{\%} are treated as comments and ignored.
+Section headers with a relation number and label, like the ones Pajek
+writes (\verb{*Arcs :1 "SPC"}, for instance), are also read. When the file has
+more than one relation (several \verb{*Arcs :k} sections, or lines starting with
+\verb{k:}), all of them are read and the relation of each edge is saved in the
+edge attribute \code{relation}. Be careful with this in main path analysis:
+if the same arc is in two relations it appears twice in the graph, which
+changes the path counts, so in that case use \code{relation} to keep only
+one of them (the function warns you when this happens). Lines starting with
+\verb{\%} are comments and are skipped.
 }
 \examples{
+# Sample network included in the package
 net_file <- system.file("extdata", "sample_network_pajek.net",
                         package = "mpaR")
 g <- read_pajek(net_file)
-igraph::vcount(g)
-igraph::ecount(g)
+c(vertices = igraph::vcount(g), arcs = igraph::ecount(g))
 head(igraph::V(g)$name)
+
+# A file with two relations, and how to keep only one of them
+f <- tempfile(fileext = ".net")
+writeLines(c('*Vertices 3', '1 "a"', '2 "b"', '3 "c"',
+             '*Arcs :1 "cites"',   '1 2', '2 3',
+             '*Arcs :2 "coauthor"', '1 3'), f)
+g2 <- read_pajek(f)
+igraph::E(g2)$relation
+g_cites <- read_pajek(f, relation = "cites")
+igraph::ecount(g_cites)
 
 }

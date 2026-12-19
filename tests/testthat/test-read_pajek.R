@@ -118,3 +118,67 @@ test_that("sample_network_pajek.net loads without error", {
   expect_equal(igraph::vcount(g), 50L)
   expect_true(igraph::ecount(g) > 0L)
 })
+
+
+test_that("labelled section headers written by Pajek are read", {
+  f <- tempfile(fileext = ".net")
+  on.exit(unlink(f))
+  writeLines(c('*Vertices 3', '1 "a"', '2 "b"', '3 "c"',
+               '*Arcs :1 "SPC weights"', '1 2 0.5', '2 3 0.25'), f)
+  g <- suppressMessages(read_pajek(f))
+  expect_equal(igraph::ecount(g), 2L)
+  expect_equal(igraph::E(g)$weight, c(0.5, 0.25))
+
+  writeLines(c('*Vertices 2', '1 "a"', '2 "b"', '*Edges :2 "ties"', '1 2'), f)
+  g <- suppressMessages(read_pajek(f, directed = FALSE))
+  expect_equal(igraph::ecount(g), 1L)
+})
+
+
+test_that("all relations are read and tagged, and relation = keeps some", {
+  f <- tempfile(fileext = ".net")
+  on.exit(unlink(f))
+  writeLines(c('*Vertices 4', '1 "a"', '2 "b"', '3 "c"', '4 "d"',
+               '*Arcs :1 "SPC"',  '1 2 0.5', '2 3 0.25',
+               '*Arcs :2 "SPLC"', '1 2 3', '3 4 1',
+               '*Edges :3', '1 4 7'), f)
+
+  expect_warning(g <- suppressMessages(read_pajek(f)), "more than one relation")
+  expect_equal(igraph::ecount(g), 6L)            # 2 + 2 + 1 edge both ways
+  expect_equal(sort(unique(igraph::E(g)$relation)), c("3", "SPC", "SPLC"))
+  el <- igraph::as_data_frame(g)
+  expect_equal(el$weight[el$relation == "SPLC"], c(3, 1))
+
+  g1 <- suppressMessages(read_pajek(f, relation = "SPC"))
+  expect_equal(igraph::ecount(g1), 2L)
+  expect_false("relation" %in% igraph::edge_attr_names(g1))
+  expect_equal(igraph::E(g1)$weight, c(0.5, 0.25))
+
+  g2 <- suppressMessages(read_pajek(f, relation = 2))
+  expect_equal(igraph::as_edgelist(g2), rbind(c("a", "b"), c("c", "d")))
+
+  g13 <- expect_no_warning(suppressMessages(read_pajek(f, relation = c(1, 3))))
+  expect_equal(igraph::ecount(g13), 4L)
+  expect_equal(sort(unique(igraph::E(g13)$relation)), c("3", "SPC"))
+
+  expect_error(suppressMessages(read_pajek(f, relation = "SPNP")),
+               "Relations found")
+  expect_message(read_pajek(f, relation = 1), "relations in the file")
+})
+
+test_that("relation prefixes on the lines are read", {
+  f <- tempfile(fileext = ".net")
+  on.exit(unlink(f))
+  writeLines(c('*Vertices 3', '1', '2', '3',
+               '*Arcs', '1: 1 2', '2: 2 3 4', '1 3'), f)
+  g <- suppressMessages(read_pajek(f))
+  expect_equal(igraph::ecount(g), 3L)
+  expect_equal(igraph::E(g)$relation, c("1", "1", "2"))
+  expect_equal(igraph::E(g)$weight[igraph::E(g)$relation == "2"], 4)
+})
+
+test_that("single-relation files have no relation attribute", {
+  g <- suppressMessages(read_pajek(minimal_arcs()))
+  expect_false("relation" %in% igraph::edge_attr_names(g))
+  expect_equal(igraph::E(g)$weight, c(1, 2, 1))
+})
