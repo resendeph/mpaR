@@ -1,6 +1,6 @@
 Package: mpaR
 Title: Main Path Analysis for Citation and Directed Networks
-Version: 0.5.0
+Version: 0.6.0
 Authors@R: person("Paulo H", "Resende", email = "paulo.resende@ttu.edu",
     role = c("aut", "cre"))
 Description: Implements Main Path Analysis (MPA) as introduced by Hummon and
@@ -11,7 +11,8 @@ Description: Implements Main Path Analysis (MPA) as introduced by Hummon and
     validation, node role classification (source/terminal/user), per-component
     path extraction for disconnected networks, and scale-free network testing.
     Accepts 'igraph' objects or edge-list data frames as input. Includes
-    readers for 'Pajek' (.net) and 'Gephi' export (.gexf, .graphml) files.
+    readers for 'Pajek' (.net) and 'Gephi' export (.gexf, .graphml) files, an
+    exporter for 'Gephi' and a tool to remove cycles.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

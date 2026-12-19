@@ -1,4 +1,4 @@
-# mpaR (development version)
+# mpaR 0.6.0
 
 ## Breaking changes in `main_path()`
 
