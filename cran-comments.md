@@ -21,14 +21,12 @@ details are in NEWS.md.
 
 ## Test environments
 
-* Local Windows 11, R (FILL IN)
-* win-builder, R-devel
-* win-builder, R release
-* R-hub: Ubuntu (R-devel), macOS Apple Silicon (R-devel), Windows (R-devel)
+* Local Windows 11, R 4.6.1
+* win-builder, R 4.6.2 (release)
 
 ## R CMD check results
 
-FILL IN after the checks (target: 0 errors | 0 warnings | 0 notes)
+0 errors | 0 warnings | 0 notes
 
 The incoming-check "Possibly misspelled words in DESCRIPTION" note, if it
 appears, refers to words that are correct as written: author surnames from
